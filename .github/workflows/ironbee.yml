@@ -133,7 +133,9 @@ jobs:
           verification_apply_fix: 'false'
           # The development server, so the Sentry project of the live site
           # (enabled in production builds only) receives nothing from these runs.
-          app_start_command: 'npm run dev -- --hostname 127.0.0.1'
+          # webpack, not Turbopack: Turbopack's Google font loader fails now and
+          # then on Noto Sans Arabic and takes every page down with it.
+          app_start_command: 'npm run dev -- --webpack --hostname 127.0.0.1'
           app_port: '3000'
           app_wait_seconds: '120'
           verification_prompt: |
