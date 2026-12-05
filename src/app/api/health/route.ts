@@ -11,6 +11,7 @@ export async function GET() {
     return NextResponse.json(
       {
         status: "healthy",
+        service: "prompts.chat",
         timestamp: new Date().toISOString(),
         database: "connected",
       },
