@@ -132,6 +132,10 @@ jobs:
         uses: ironbee-ai/ironbee-action@v1
         with:
           ironbee_api_key: ${{ secrets.IRONBEE_API_KEY }}
+          # Trial only: the IronBee stage the fork's runs go to.
+          ironbee_api_url: ${{ vars.IRONBEE_API_URL }}
+          ironbee_collector_url: ${{ vars.IRONBEE_COLLECTOR_URL }}
+          ironbee_console_url: ${{ vars.IRONBEE_CONSOLE_URL }}
           ironbee_job_timeout_minutes: '30'
           # Verify and report. Nothing is committed back.
           verification_apply_fix: 'false'
