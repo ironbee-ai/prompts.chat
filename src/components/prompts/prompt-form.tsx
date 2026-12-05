@@ -395,6 +395,9 @@ interface PromptFormProps {
   initialPromptRequest?: string;
 }
 
+// Category of the last prompt created in this browser, pre-selected for the next one
+const LAST_CATEGORY_KEY = "prompt-form-last-category";
+
 // Read builder data from sessionStorage before form initialization
 function getBuilderData(): { content?: string; type?: string; format?: string } | null {
   if (typeof window === 'undefined') return null;
@@ -448,6 +451,15 @@ export function PromptForm({ categories, tags, initialData, initialContributors 
       workflowLink: initialData?.workflowLink || "",
     },
   });
+
+  // Start from the category of the last prompt created here, if it still exists.
+  // Read from localStorage on mount - use queueMicrotask so the select picks up the value
+  useEffect(() => {
+    const lastCategoryId = localStorage.getItem(LAST_CATEGORY_KEY);
+    if (lastCategoryId && categories.some((c) => c.id === lastCategoryId)) {
+      queueMicrotask(() => form.setValue("categoryId", lastCategoryId));
+    }
+  }, [categories, form]);
 
   // State for MCP input and advanced section
   const [newMcpCommand, setNewMcpCommand] = useState("");
@@ -649,6 +661,11 @@ export function PromptForm({ categories, tags, initialData, initialContributors 
         analyticsPrompt.edit(promptId!);
       } else {
         analyticsPrompt.create(data.type);
+        if (data.categoryId) {
+          localStorage.setItem(LAST_CATEGORY_KEY, data.categoryId);
+        } else {
+          localStorage.removeItem(LAST_CATEGORY_KEY);
+        }
       }
       toast.success(isEdit ? t("promptUpdated") : t("promptCreated"));
       router.push(getPromptUrl(result.id || promptId, result.slug));
