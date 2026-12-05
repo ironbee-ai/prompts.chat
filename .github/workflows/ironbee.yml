@@ -101,10 +101,14 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       # A comment event names no commit, so the pull request's head is named here.
+      # The whole history without file contents: the action reads commits, and
+      # a full clone of this repository is close to 1 GB.
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/head', github.event.issue.number) || github.ref }}
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
