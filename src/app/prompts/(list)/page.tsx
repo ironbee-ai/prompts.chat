@@ -159,6 +159,26 @@ function getCachedPrompts(
   )();
 }
 
+// Prompt counts per category for the category select (cached). The where clause
+// is the listing's own without its category condition, so each count is what
+// picking that category would list.
+function getCachedCategoryCounts(where: Record<string, unknown>) {
+  const cacheKey = JSON.stringify(where);
+
+  return unstable_cache(
+    async () => {
+      const rows = await db.prompt.groupBy({
+        by: ["categoryId"],
+        where: { ...where, categoryId: { not: null } },
+        _count: { _all: true },
+      });
+      return Object.fromEntries(rows.map((row) => [row.categoryId as string, row._count._all]));
+    },
+    ["prompt-category-counts", cacheKey],
+    { tags: ["prompts", "categories"] }
+  )();
+}
+
 interface PromptsPageProps {
   searchParams: Promise<{
     q?: string;
@@ -242,6 +262,8 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let prompts: any[] = [];
   let total = 0;
+  // Left unset for AI search results, which these counts don't describe
+  let categoryCounts: Record<string, number> | undefined;
 
   if (useAISearch && params.q) {
     // Use AI semantic search - combine keywords into a single search query
@@ -330,10 +352,17 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
       orderBy = { votes: { _count: "desc" } };
     }
 
-    // Fetch initial prompts (first page) - cached
-    const result = await getCachedPrompts(where, orderBy, perPage);
+    const countWhere = { ...where };
+    delete countWhere.categoryId;
+
+    // Fetch initial prompts (first page) and category counts - cached
+    const [result, counts] = await Promise.all([
+      getCachedPrompts(where, orderBy, perPage),
+      getCachedCategoryCounts(countWhere),
+    ]);
     prompts = result.prompts;
     total = result.total;
+    categoryCounts = counts;
   }
 
   return (
@@ -371,7 +400,7 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
         <div className="flex flex-col lg:flex-row gap-6">
           <aside className="w-full lg:w-56 shrink-0 lg:sticky lg:top-16 lg:self-start lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
             <PromptFilters
-              categories={categories}
+              categories={categoryCounts ? categories.map((c) => ({ ...c, count: categoryCounts[c.id] ?? 0 })) : categories}
               tags={tags}
               currentFilters={params}
               aiSearchEnabled={aiSearchAvailable}
