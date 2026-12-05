@@ -1,0 +1,139 @@
+name: IronBee Smoke (temporary)
+
+# Temporary, for the trial on the fork only: boots the application the way
+# ironbee.yml does and signs in with the seeded account, without IronBee.
+# Not part of the pull request to the upstream repository.
+
+on:
+  push:
+    branches: [ci/ironbee-verification]
+    paths:
+      - '.github/workflows/ironbee-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [dev, prod]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: prompts
+          POSTGRES_PASSWORD: prompts
+          POSTGRES_DB: prompts
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U prompts -d prompts"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: "postgresql://prompts:prompts@localhost:5432/prompts?schema=public"
+      DIRECT_URL: "postgresql://prompts:prompts@localhost:5432/prompts?schema=public"
+      AUTH_TRUST_HOST: "true"
+      PCHAT_AUTH_PROVIDERS: "credentials"
+      PCHAT_ALLOW_REGISTRATION: "true"
+      PCHAT_FEATURE_AI_SEARCH: "false"
+      PCHAT_FEATURE_AI_GENERATION: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare the database
+        run: |
+          time npx prisma migrate deploy
+          time npm run db:seed
+
+      - name: Prepare the application's environment
+        run: |
+          AUTH_SECRET="$(openssl rand -base64 32)"
+          echo "::add-mask::$AUTH_SECRET"
+          echo "AUTH_SECRET=$AUTH_SECRET" >> "$GITHUB_ENV"
+          echo "APP_NODE_BIN=$(dirname "$(command -v node)")" >> "$GITHUB_ENV"
+
+      - name: Build (prod only)
+        if: matrix.mode == 'prod'
+        run: time npm run build
+
+      # What the action does before it starts the application.
+      - name: Shadow Node.js as the action does
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Start the application
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          echo "node on PATH: $(node -v); application node: $(PATH="$APP_NODE_BIN:$PATH" node -v)"
+          if [ "$MODE" = "dev" ]; then
+            START='PATH="$APP_NODE_BIN:$PATH" npm run dev -- --hostname 127.0.0.1'
+          else
+            START='PATH="$APP_NODE_BIN:$PATH" npm run start -- --hostname 127.0.0.1'
+          fi
+          nohup bash -c "$START" < /dev/null > app.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS -o /dev/null http://127.0.0.1:3000/api/health; then
+              echo "ready after ~$((i * 2))s"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/api/health
+
+      # Requests carry the host the tunnel hands the application.
+      - name: Sign in with the seeded account
+        run: |
+          H='Host: 127.0.0.1:8090'
+          O='Origin: http://127.0.0.1:8090'
+          B='http://127.0.0.1:3000'
+          JAR="$(mktemp)"
+
+          for path in / /login /prompts /discover /categories; do
+            curl -sS -o /dev/null -H "$H" -w "GET $path -> %{http_code} in %{time_total}s (first)\n" "$B$path"
+            curl -sS -o /dev/null -H "$H" -w "GET $path -> %{http_code} in %{time_total}s (second)\n" "$B$path"
+          done
+
+          curl -fsS -H "$H" -c "$JAR" -b "$JAR" "$B/login" -o login.html
+          echo "password fields on /login: $(grep -o 'type="password"' login.html | wc -l)"
+          echo "OAuth buttons on /login: $(grep -o -i 'continue with\|sign in with' login.html | wc -l)"
+
+          CSRF="$(curl -fsS -H "$H" -c "$JAR" -b "$JAR" "$B/api/auth/csrf" | jq -r .csrfToken)"
+          curl -sS -H "$H" -H "$O" -c "$JAR" -b "$JAR" -X POST "$B/api/auth/callback/credentials" \
+            -H 'X-Auth-Return-Redirect: 1' \
+            --data-urlencode "csrfToken=$CSRF" \
+            --data-urlencode "email=admin@prompts.chat" \
+            --data-urlencode "password=password123" \
+            --data-urlencode "callbackUrl=http://127.0.0.1:8090/" \
+            -w '\ncallback -> %{http_code}\n'
+
+          curl -fsS -H "$H" -b "$JAR" "$B/api/auth/session" | tee session.json
+          echo
+          jq -e '.user.email == "admin@prompts.chat" and .user.role == "ADMIN"' session.json
+
+          curl -sS -o /dev/null -H "$H" -b "$JAR" -w "GET /admin (signed in) -> %{http_code}\n" "$B/admin"
+          curl -sS -o /dev/null -H "$H" -w "GET /admin (anonymous) -> %{http_code}\n" "$B/admin"
+
+      - name: Application log
+        if: always()
+        run: tail -n 150 app.log || true
