@@ -7,10 +7,10 @@ name: IronBee Verification
 # throwaway PostgreSQL database, and IronBee reaches it through a reverse
 # tunnel. Nothing is deployed and no production service is touched.
 #
-# Setup, once per repository:
-#   - secret   IRONBEE_API_KEY        the IronBee API key
-#   - variable IRONBEE_VERIFICATION   true
-# Without the variable nothing runs, so forks of this repository stay quiet.
+# Setup, once: the secret IRONBEE_API_KEY, and the IronBee GitHub App on this
+# repository. A pull request from a fork gets no secret and is verified by
+# claim, once its project in IronBee verifies pull requests from forks.
+# The job runs in this repository only, so forks of it stay quiet.
 
 on:
   push:
@@ -55,15 +55,14 @@ concurrency:
 jobs:
   verify:
     name: Verify
-    # A pull request from a fork receives no secrets, so it is left out here. A
-    # comment runs with this repository's secrets, whoever wrote it: only
-    # people with write access may start one.
+    # Named by the repository, not by a variable: a fork's pull request run
+    # receives no variables. A comment runs with this repository's secrets,
+    # whoever wrote it: only people with write access may start one.
     if: >-
-      vars.IRONBEE_VERIFICATION == 'true' && (
+      github.repository == 'f/prompts.chat' && (
         github.event_name == 'push' ||
         github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository) ||
+        github.event_name == 'pull_request' ||
         (github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
