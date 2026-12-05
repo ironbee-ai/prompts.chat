@@ -59,7 +59,7 @@ jobs:
     # comment runs with this repository's secrets, whoever wrote it: only
     # people with write access may start one.
     if: >-
-      vars.IRONBEE_VERIFICATION == 'true' && (
+      github.repository == 'ironbee-ai/prompts.chat' && (
         github.event_name == 'push' ||
         github.event_name == 'workflow_dispatch' ||
         github.event_name == 'pull_request' ||
@@ -130,9 +130,9 @@ jobs:
         with:
           ironbee_api_key: ${{ secrets.IRONBEE_API_KEY }}
           # Trial only: the dev stage and the CLI beta that can claim.
-          ironbee_api_url: ${{ vars.IRONBEE_API_URL }}
-          ironbee_collector_url: ${{ vars.IRONBEE_COLLECTOR_URL }}
-          ironbee_console_url: ${{ vars.IRONBEE_CONSOLE_URL }}
+          ironbee_api_url: https://api.service.ironbee.dev
+          ironbee_collector_url: https://collector.service.ironbee.dev
+          ironbee_console_url: https://console.ironbee.dev
           ironbee_cli_version: '0.55.1-next.13'
           # Verify and report. Nothing is committed back.
           verification_apply_fix: 'false'
