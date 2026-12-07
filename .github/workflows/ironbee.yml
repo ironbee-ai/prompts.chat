@@ -115,8 +115,9 @@ jobs:
         run: npm ci
 
       # The production build's cache, so a later run rebuilds only what changed.
-      - name: Cache the Next.js build
-        uses: actions/cache@v6
+      - name: Restore the Next.js build cache
+        id: next-cache
+        uses: actions/cache/restore@v6
         with:
           path: .next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'messages/**', 'public/**', 'prisma/schema.prisma', 'next.config.ts', 'prompts.config.ts') }}
@@ -156,3 +157,12 @@ jobs:
             This instance runs a production build of the pull request's code (`next build`, then `next start`). Its database is a throwaway one with sample data: create, change and delete freely.
             Sign-in on this instance is by email and password: the OAuth providers of the live site are switched off. To act as a signed-in user, open /login and sign in as the seeded admin, email admin@prompts.chat and password password123. Registration at /register is open as well.
             AI search and AI generation are switched off, so their controls are not shown.
+
+      # A comment's run builds the pull request's code under the default branch's
+      # cache scope, so it reads the cache and never writes it.
+      - name: Save the Next.js build cache
+        if: ${{ !cancelled() && github.event_name != 'issue_comment' && steps.next-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .next/cache
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
