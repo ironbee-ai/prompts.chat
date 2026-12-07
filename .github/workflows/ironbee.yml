@@ -124,6 +124,9 @@ jobs:
           AUTH_SECRET="$(openssl rand -base64 32)"
           echo "::add-mask::$AUTH_SECRET"
           echo "AUTH_SECRET=$AUTH_SECRET" >> "$GITHUB_ENV"
+          # Sentry stays off in these runs, however the app is started, so the live site's
+          # Sentry project receives nothing from them.
+          echo "NEXT_PUBLIC_SENTRY_DISABLED=true" >> "$GITHUB_ENV"
 
       - name: Verify with IronBee
         uses: ironbee-ai/ironbee-action@v1
