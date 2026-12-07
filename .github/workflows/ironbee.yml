@@ -114,6 +114,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The production build's cache, so a later run rebuilds only what changed.
+      - name: Cache the Next.js build
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'messages/**', 'public/**', 'prisma/schema.prisma', 'next.config.ts', 'prompts.config.ts') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Prepare the database
         run: |
           npx prisma migrate deploy
@@ -134,14 +143,14 @@ jobs:
           ironbee_api_key: ${{ secrets.IRONBEE_API_KEY }}
           # Verify and report. Nothing is committed back.
           verification_apply_fix: 'false'
-          # The development server, so the Sentry project of the live site
-          # (enabled in production builds only) receives nothing from these runs.
-          # webpack, not Turbopack: Turbopack's Google font loader fails now and
-          # then on Noto Sans Arabic and takes every page down with it.
-          app_start_command: 'npm run dev -- --webpack --hostname 127.0.0.1'
+          # A production build, so no page waits on a compile and no dev-server
+          # connection stays open. webpack, not Turbopack: Turbopack's Google font
+          # loader fails now and then on Noto Sans Arabic and takes every page down.
+          app_start_command: 'npm run build -- --webpack && npm start -- --hostname 127.0.0.1'
           app_port: '3000'
-          app_wait_seconds: '120'
+          # The build comes first, a few minutes on a hosted runner.
+          app_wait_seconds: '600'
           verification_prompt: |
-            This instance runs the pull request's code with `next dev`, so a page's first load is slow while it compiles. Its database is a throwaway one with sample data: create, change and delete freely.
+            This instance runs a production build of the pull request's code (`next build`, then `next start`). Its database is a throwaway one with sample data: create, change and delete freely.
             Sign-in on this instance is by email and password: the OAuth providers of the live site are switched off. To act as a signed-in user, open /login and sign in as the seeded admin, email admin@prompts.chat and password password123. Registration at /register is open as well.
             AI search and AI generation are switched off, so their controls are not shown.
