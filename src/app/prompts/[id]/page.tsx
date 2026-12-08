@@ -456,7 +456,9 @@ export default async function PromptPage({ params }: PromptPageProps) {
           </div>
           <div className="flex-1 flex items-center justify-between gap-4 min-w-0">
             <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <h1 className="text-3xl font-bold">{prompt.title}</h1>
+              <h1 className="text-3xl md:text-4xl font-display font-semibold tracking-tight leading-tight bg-gradient-to-r from-primary-600 to-primary-400 bg-clip-text text-transparent">
+                {prompt.title}
+              </h1>
               {prompt.isPrivate && (
                 <Badge variant="secondary">{t("promptPrivate")}</Badge>
               )}
@@ -467,7 +469,7 @@ export default async function PromptPage({ params }: PromptPageProps) {
         
         {/* Description */}
         {prompt.description && (
-          <p className="text-muted-foreground">{prompt.description}</p>
+          <p className="mt-1 max-w-prose text-base leading-relaxed text-muted-foreground">{prompt.description}</p>
         )}
       </div>
       <div className="border-b mb-6 sm:hidden" />
