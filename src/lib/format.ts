@@ -22,3 +22,13 @@ export function isValidJson(content: string): boolean {
     return false;
   }
 }
+
+/**
+ * Truncate text to a maximum length, adding an ellipsis when it is cut
+ */
+export function truncateText(text: string, maxLength: number): string {
+  if (text.length <= maxLength) {
+    return text;
+  }
+  return text.slice(0, maxLength + 1) + "…";
+}
