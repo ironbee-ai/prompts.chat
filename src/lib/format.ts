@@ -24,7 +24,7 @@ export function isValidJson(content: string): boolean {
 }
 
 /**
- * Pick the singular or plural form of a word for a count
+ * Pick the singular or plural form of a word for a count (listing pages)
  */
 export function pluralize(count: number, singular: string, plural: string): string {
   return count === 1 ? plural : singular;
