@@ -24,7 +24,7 @@ export function isValidJson(content: string): boolean {
 }
 
 /**
- * Truncate text to a maximum length, adding an ellipsis when it is cut
+ * Truncate text to a maximum length, adding an ellipsis when it is cut (used by prompt cards)
  */
 export function truncateText(text: string, maxLength: number): string {
   if (text.length <= maxLength) {
